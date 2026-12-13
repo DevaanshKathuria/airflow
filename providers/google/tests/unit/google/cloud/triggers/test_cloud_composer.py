@@ -245,6 +245,23 @@ class TestCloudComposerDAGRunTrigger:
 
 
 class TestCloudComposerExternalTaskTrigger:
+    @pytest.mark.parametrize("composer_airflow_version", [2, 3])
+    @pytest.mark.parametrize("state", ["success", "failed", "skipped"])
+    @pytest.mark.parametrize("hour", [10, 11, 12, 13])
+    def test_states_require_task_instance_inside_window(
+        self, external_task_trigger, composer_airflow_version, state, hour
+    ):
+        external_task_trigger.composer_airflow_version = composer_airflow_version
+        date_key = "execution_date" if composer_airflow_version < 3 else "logical_date"
+        task_instances = [{date_key: f"2024-03-22T{hour}:00:00+00:00", "state": state}]
+
+        assert not external_task_trigger._check_task_instances_states(
+            task_instances=task_instances,
+            start_date=TEST_START_DATE,
+            end_date=TEST_END_DATE,
+            states=[state],
+        )
+
     def test_serialize(self, external_task_trigger):
         actual_data = external_task_trigger.serialize()
         expected_data = (

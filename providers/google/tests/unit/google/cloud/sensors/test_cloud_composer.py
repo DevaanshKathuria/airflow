@@ -203,6 +203,28 @@ class TestCloudComposerDAGRunSensor:
 
 class TestCloudComposerExternalTaskSensor:
     @pytest.mark.parametrize("composer_airflow_version", [2, 3])
+    @pytest.mark.parametrize("state", ["success", "failed", "skipped"])
+    @pytest.mark.parametrize("hour", [10, 11, 12, 13])
+    def test_states_require_task_instance_inside_window(self, composer_airflow_version, state, hour):
+        task = CloudComposerExternalTaskSensor(
+            task_id="task-id",
+            project_id=TEST_PROJECT_ID,
+            region=TEST_REGION,
+            environment_id=TEST_ENVIRONMENT_ID,
+            composer_external_dag_id="test_dag_id",
+        )
+        task._composer_airflow_version = composer_airflow_version
+        date_key = "execution_date" if composer_airflow_version < 3 else "logical_date"
+        task_instances = [{date_key: f"2024-05-22T{hour}:00:00+00:00", "state": state}]
+
+        assert not task._check_task_instances_states(
+            task_instances=task_instances,
+            start_date=datetime(2024, 5, 22, 11),
+            end_date=datetime(2024, 5, 22, 12),
+            states=[state],
+        )
+
+    @pytest.mark.parametrize("composer_airflow_version", [2, 3])
     @mock.patch("airflow.providers.google.cloud.sensors.cloud_composer.CloudComposerHook")
     def test_wait_ready(self, mock_hook, composer_airflow_version):
         mock_hook.return_value.get_task_instances.return_value = TEST_GET_TASK_INSTANCES_RESULT(
